@@ -74,9 +74,9 @@ export const estimateItemCalories = async (itemName: string): Promise<number> =>
 
 export const analyzeFoodImage = async (base64Image: string): Promise<ScanResult> => {
   const freshAi = getAi();
-  const prompt = `Act as the Fridgeometer Ultra-Precision Molecular Scanner. Your primary priority is food safety and mould detection.
-
-  IMAGE ANALYSIS TASKS:
+  const prompt = `Act as the Fridgeometer Ultra-Precision Molecular Scanner. Your primary priority is food safety and mould detection.;
+  
+    IMAGE ANALYSIS TASKS:
   1. **MOULD DETECTION**: Examine the surface textures with extreme scrutiny. Look for fuzz, discolored spores, mycelium, or slime.
   2. **BRAND & VARIETY**: Identify the exact brand and variety.
   3. **PRICE LOGGING**: Estimate the current US market average unit price.
@@ -100,12 +100,25 @@ export const analyzeFoodImage = async (base64Image: string): Promise<ScanResult>
   }
   
   Be strictly objective. If there is a risk of mould, mark 'mouldDetected' as true.`;
+  
+  // 🔧 Step 1: Clean base64 string by removing the prefix
+  const cleanBase64 = base64Image.replace(/^data:image\/\w+;base64,/, "");
 
   try {
-    console.log("Starting Neural Scan with model:", visionProModelId, "Base64 length:", base64Image.length);
+    console.log("Starting Neural Scan with model:", visionProModelId, "Clean Base64 length:", cleanBase64.length);
     const response = await freshAi.models.generateContent({
       model: visionProModelId,
-      contents: { parts: [{ inlineData: { mimeType: "image/jpeg", data: base64Image } }, { text: prompt }] },
+      
+      // 🔧 Step 2: contents must be an array, not an object
+      contents: [
+        {
+          parts: [
+            { inlineData: { mimeType: "image/jpeg", data: cleanBase64 } },
+            { text: prompt }
+          ]
+        }
+      ],
+      
       config: {
         responseMimeType: "application/json",
         responseSchema: {
@@ -138,7 +151,6 @@ export const analyzeFoodImage = async (base64Image: string): Promise<ScanResult>
     console.log("Neural Scan Result Text:", text);
     const parsed = JSON.parse(text);
     
-    // Ensure numeric fields are numbers
     return {
       ...parsed,
       quantity: Number(parsed.quantity) || 1,
